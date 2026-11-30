@@ -1,5 +1,5 @@
 
-const API_URL = "http://localhost:5000/api";
+const API_URL = "https://expense-tracker-backend-zuuf.onrender.com/api";
 
 // AUTHENTICATION ELEMENTS
 const authSection = document.getElementById("authSection");
@@ -10,7 +10,6 @@ const signupForm = document.getElementById("signupFormElement");
 
 const loginContainer = document.getElementById("loginForm");
 const signupContainer = document.getElementById("signupForm");
-
 const authMessage = document.getElementById("authMessage");
 
 // DASHBOARD ELEMENTS
@@ -25,7 +24,6 @@ const transactionCount = document.getElementById("transactionCount");
 let transactions = [];
 let editingTransactionId = null;
 
-
 // GET SAVED USER DETAILS
 function getSavedUser() {
     try {
@@ -36,12 +34,10 @@ function getSavedUser() {
     }
 }
 
-
 // GET AUTHENTICATION TOKEN
 function getToken() {
     return localStorage.getItem("expenseToken");
 }
-
 
 // COMMON API HEADERS
 function getHeaders() {
@@ -51,7 +47,6 @@ function getHeaders() {
     };
 }
 
-
 // SHOW LOGIN FORM
 document.getElementById("showLogin").addEventListener("click", () => {
     loginContainer.classList.remove("hidden");
@@ -59,14 +54,12 @@ document.getElementById("showLogin").addEventListener("click", () => {
     authMessage.textContent = "";
 });
 
-
 // SHOW SIGNUP FORM
 document.getElementById("showSignup").addEventListener("click", () => {
     signupContainer.classList.remove("hidden");
     loginContainer.classList.add("hidden");
     authMessage.textContent = "";
 });
-
 
 // SIGN UP
 signupForm.addEventListener("submit", async (event) => {
@@ -96,7 +89,6 @@ signupForm.addEventListener("submit", async (event) => {
         }
 
         saveLoginDetails(data);
-
         signupForm.reset();
 
         showDashboard();
@@ -107,7 +99,6 @@ signupForm.addEventListener("submit", async (event) => {
         authMessage.textContent = error.message;
     }
 });
-
 
 // LOGIN
 loginForm.addEventListener("submit", async (event) => {
@@ -137,7 +128,6 @@ loginForm.addEventListener("submit", async (event) => {
         saveLoginDetails(data);
 
         loginForm.reset();
-
         showDashboard();
 
     } catch (error) {
@@ -145,13 +135,11 @@ loginForm.addEventListener("submit", async (event) => {
     }
 });
 
-
 // SAVE USER AND TOKEN
 function saveLoginDetails(data) {
     localStorage.setItem("expenseToken", data.token);
     localStorage.setItem("expenseUser", JSON.stringify(data.user));
 }
-
 
 // SHOW DASHBOARD
 function showDashboard() {
@@ -170,7 +158,6 @@ function showDashboard() {
 
     loadTransactions();
 }
-
 
 // LOGOUT
 function logout() {
@@ -198,12 +185,10 @@ function logout() {
     document.getElementById("profileSection").classList.add("hidden");
 }
 
-
 // LOGOUT BUTTON
 document.getElementById("logoutButton").addEventListener("click", () => {
     logout();
 });
-
 
 // PROFILE BUTTON
 document.getElementById("profileButton").addEventListener("click", () => {
@@ -218,7 +203,6 @@ document.getElementById("profileButton").addEventListener("click", () => {
 
     document.getElementById("profileSection").classList.remove("hidden");
 });
-
 
 // UPDATE PROFILE
 document.getElementById("profileForm").addEventListener("submit", async (event) => {
@@ -249,13 +233,13 @@ document.getElementById("profileForm").addEventListener("submit", async (event) 
             throw new Error(data.message || "Profile update failed");
         }
 
-        // Update saved user information
+        // UPDATE SAVED USER INFORMATION
         localStorage.setItem(
             "expenseUser",
             JSON.stringify(data.user)
         );
 
-        // Update dashboard welcome message
+        // UPDATE DASHBOARD WELCOME MESSAGE
         document.getElementById("welcomeUser").textContent =
             "Hello, " + data.user.name;
 
@@ -270,12 +254,10 @@ document.getElementById("profileForm").addEventListener("submit", async (event) 
     }
 });
 
-
 // CLOSE PROFILE
 document.getElementById("closeProfileButton").addEventListener("click", () => {
     document.getElementById("profileSection").classList.add("hidden");
 });
-
 
 // FETCH TRANSACTIONS
 async function loadTransactions() {
@@ -306,7 +288,6 @@ async function loadTransactions() {
     }
 }
 
-
 // DISPLAY TRANSACTIONS
 function displayTransactions() {
     transactionList.innerHTML = "";
@@ -336,6 +317,7 @@ function displayTransactions() {
         details.appendChild(info);
 
         const amount = document.createElement("span");
+
         amount.className =
             transaction.type === "income"
                 ? "transaction-income"
@@ -379,7 +361,6 @@ function displayTransactions() {
     updateSummary();
 }
 
-
 // UPDATE SUMMARY
 function updateSummary() {
     let totalIncome = 0;
@@ -405,7 +386,6 @@ function updateSummary() {
         "₹" + balance.toLocaleString("en-IN");
 }
 
-
 // ADD OR UPDATE TRANSACTION
 transactionForm.addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -422,7 +402,6 @@ transactionForm.addEventListener("submit", async (event) => {
         let response;
 
         if (editingTransactionId) {
-
             response = await fetch(
                 `${API_URL}/transactions/${editingTransactionId}`,
                 {
@@ -433,7 +412,6 @@ transactionForm.addEventListener("submit", async (event) => {
             );
 
         } else {
-
             response = await fetch(`${API_URL}/transactions`, {
                 method: "POST",
                 headers: getHeaders(),
@@ -469,7 +447,6 @@ transactionForm.addEventListener("submit", async (event) => {
     }
 });
 
-
 // EDIT TRANSACTION
 function editTransaction(id) {
     const transaction = transactions.find(
@@ -495,7 +472,6 @@ function editTransaction(id) {
         behavior: "smooth"
     });
 }
-
 
 // DELETE TRANSACTION
 async function deleteTransaction(id) {
@@ -535,7 +511,6 @@ async function deleteTransaction(id) {
     }
 }
 
-
 // CHECK SAVED LOGIN WHEN PAGE OPENS
 function checkLogin() {
     if (getToken() && getSavedUser()) {
@@ -545,7 +520,6 @@ function checkLogin() {
         dashboardSection.classList.add("hidden");
     }
 }
-
 
 // START APPLICATION
 checkLogin();
