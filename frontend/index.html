@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Expense Tracker</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+    <!-- AUTHENTICATION SECTION -->
+    <section id="authSection" class="auth-container">
+
+        <div class="auth-card">
+
+            <h1>💰 Expense Tracker</h1>
+            <p class="auth-subtitle">Manage your money smarter.</p>
+
+            <!-- LOGIN FORM -->
+            <div id="loginForm">
+
+                <h2>Welcome Back!</h2>
+                <p>Login to continue</p>
+
+                <form id="loginFormElement">
+
+                    <input type="email" id="loginEmail" placeholder="Email Address" required>
+
+                    <input type="password" id="loginPassword" placeholder="Password" required>
+
+                    <button type="submit">Login</button>
+
+                </form>
+
+                <p class="auth-switch">
+                    Don't have an account?
+                    <span id="showSignup">Sign Up</span>
+                </p>
+
+            </div>
+
+            <!-- SIGNUP FORM -->
+            <div id="signupForm" class="hidden">
+
+                <h2>Create Account</h2>
+                <p>Start managing your expenses today.</p>
+
+                <form id="signupFormElement">
+
+                    <input type="text" id="signupName" placeholder="Full Name" required>
+
+                    <input type="email" id="signupEmail" placeholder="Email Address" required>
+
+                    <input type="password" id="signupPassword" placeholder="Password (minimum 8 characters)"
+                        minlength="8" required>
+
+                    <button type="submit">Create Account</button>
+
+                </form>
+
+                <p class="auth-switch">
+                    Already have an account?
+                    <span id="showLogin">Login</span>
+                </p>
+
+            </div>
+
+            <p id="authMessage"></p>
+
+        </div>
+
+    </section>
+
+
+    <!-- EXPENSE TRACKER DASHBOARD -->
+    <main id="dashboardSection" class="hidden">
+
+        <!-- DASHBOARD HEADER -->
+        <header class="dashboard-header">
+
+            <div>
+                <h1>💰 Expense Tracker</h1>
+                <p>Manage your income and expenses easily.</p>
+            </div>
+
+            <div class="user-actions">
+
+                <span id="welcomeUser"></span>
+
+                <button id="profileButton" type="button">
+                    My Profile
+                </button>
+
+                <button id="logoutButton" type="button">
+                    Logout
+                </button>
+
+            </div>
+
+        </header>
+
+
+        <!-- USER PROFILE SETTINGS -->
+        <section id="profileSection" class="profile-section hidden">
+
+            <h2>My Profile Settings</h2>
+
+            <form id="profileForm">
+
+                <label for="profileNameInput">Full Name</label>
+
+                <input type="text" id="profileNameInput" placeholder="Enter your name" required>
+
+                <label for="profileEmailInput">Email Address</label>
+
+                <input type="email" id="profileEmailInput" placeholder="Enter your email" required>
+
+                <button type="submit">
+                    Save Changes
+                </button>
+
+            </form>
+
+            <p id="profileMessage"></p>
+
+            <button id="closeProfileButton" type="button">
+                Close
+            </button>
+
+        </section>
+
+
+        <!-- SUMMARY CARDS -->
+        <section class="summary-container">
+
+            <div class="summary-card">
+                <h3>Total Balance</h3>
+                <p id="balance">₹0</p>
+            </div>
+
+            <div class="summary-card">
+                <h3>Total Income</h3>
+                <p id="income">₹0</p>
+            </div>
+
+            <div class="summary-card">
+                <h3>Total Expenses</h3>
+                <p id="expense">₹0</p>
+            </div>
+
+        </section>
+
+
+        <!-- ADD TRANSACTION -->
+        <section class="transaction-section">
+
+            <h2>Add Transaction</h2>
+
+            <form id="transactionForm">
+
+                <input type="text" id="title" placeholder="Transaction Title" required>
+
+                <input type="number" id="amount" placeholder="Amount" min="0.01" step="0.01" required>
+
+                <select id="type" required>
+
+                    <option value="">Select Type</option>
+                    <option value="income">Income</option>
+                    <option value="expense">Expense</option>
+
+                </select>
+
+                <input type="text" id="category" placeholder="Category" required>
+
+                <input type="date" id="date" required>
+
+                <button type="submit" id="submitButton">
+                    Add Transaction
+                </button>
+
+            </form>
+
+        </section>
+
+
+        <!-- TRANSACTION HISTORY -->
+        <section class="history-section">
+
+            <h2>Transaction History</h2>
+
+            <p>
+                Total Transactions:
+                <span id="transactionCount">0</span>
+            </p>
+
+            <div id="transactionList"></div>
+
+        </section>
+
+    </main>
+
+
+    <!-- JAVASCRIPT -->
+    <script src="script.js"></script>
+
+</body>
+
+</html>
