@@ -1,11 +1,11 @@
 
-# Expense Tracker
+# 💰 Expense Tracker
 
 A full-stack Expense Tracker web application that helps users manage their personal finances by tracking income and expenses in one place.
 
-Users can create an account, securely log in, manage transactions, and update their profile details. Each user's transactions are stored separately.
+Users can create an account, securely log in, manage transactions, and update their profile details. Each user's transactions are stored separately in MongoDB.
 
-## Features
+## 🚀 Features
 
 - User Registration and Login
 - Secure Password Hashing using bcrypt
@@ -21,7 +21,7 @@ Users can create an account, securely log in, manage transactions, and update th
 - MongoDB Atlas Database Integration
 - Responsive User Interface
 
-## Technologies Used
+## 🛠️ Technologies Used
 
 ### Frontend
 - HTML5
@@ -42,7 +42,21 @@ Users can create an account, securely log in, manage transactions, and update th
 - bcryptjs
 - CORS
 
-## Project Structure
+## 📸 Screenshots
+
+### 1. Login and Signup
+![Login Page](screenshots/login.png)
+
+### 2. Expense Tracker Dashboard
+![Dashboard](screenshots/dashboard.png)
+
+### 3. Transaction History
+![Transactions](screenshots/transactions.png)
+
+### 4. Profile Settings
+![Profile Settings](screenshots/profile.png)
+
+## 📁 Project Structure
 
 ```text
 Expense-Tracker/
@@ -65,34 +79,40 @@ Expense-Tracker/
 │   │   └── transactionRoutes.js
 │   ├── server.js
 │   ├── package.json
-│   └── .env
+│   └── .env (created locally)
+│
+├── screenshots/
+│   ├── login.png
+│   ├── dashboard.png
+│   ├── transactions.png
+│   └── profile.png
 │
 ├── .gitignore
 └── README.md
 ```
 
-## Installation and Setup
+## ⚙️ Installation and Setup
 
-### 1. Clone the repository
+### 1. Clone the Repository
 
 ```bash
-git clone YOUR_GITHUB_REPOSITORY_URL
+git clone https://github.com/aasthabharukaai-web/Expense-Tracker.git
 ```
 
-### 2. Navigate to the project
+### 2. Navigate to the Project
 
 ```bash
 cd Expense-Tracker
 ```
 
-### 3. Install backend dependencies
+### 3. Install Backend Dependencies
 
 ```bash
 cd backend
 npm install
 ```
 
-### 4. Configure environment variables
+### 4. Configure Environment Variables
 
 Create a `.env` file inside the backend folder.
 
@@ -106,9 +126,9 @@ JWT_SECRET=your_secret_key
 
 Replace the placeholder values with your own credentials.
 
-**Never upload your `.env` file or share your database credentials.**
+**Important:** Never upload your `.env` file or share your database credentials.
 
-### 5. Start the backend server
+### 5. Start the Backend Server
 
 ```bash
 npm run dev
@@ -120,11 +140,11 @@ The backend will run at:
 http://localhost:5000
 ```
 
-### 6. Run the frontend
+### 6. Run the Frontend
 
 Open the `frontend` folder using VS Code and launch `index.html` with the Live Server extension.
 
-## API Endpoints
+## 🔗 API Endpoints
 
 ### Authentication
 
@@ -145,23 +165,24 @@ Open the `frontend` folder using VS Code and launch `index.html` with the Live S
 
 Transaction endpoints require JWT authentication.
 
-## Security
+## 🔐 Security
 
 - Passwords are hashed before being stored.
 - Protected API routes require a valid JWT.
 - Each transaction is associated with its owner.
 - Users can access and modify only their own transactions.
 - Environment variables are used for sensitive configuration.
+- `.env` and `node_modules` are excluded using `.gitignore`.
 
-## Future Improvements
+## 🔮 Future Improvements
 
-- Monthly expense reports
-- Interactive charts and visual analytics
-- Budget planning
-- Export transactions to CSV or PDF
-- Improved mobile experience
+- Monthly Expense Reports
+- Interactive Charts and Visual Analytics
+- Budget Planning
+- Export Transactions to CSV or PDF
+- Improved Mobile Experience
 
-## Author
+## 👩‍💻 Author
 
 **Aastha Bharuka**
 
@@ -169,4 +190,4 @@ Full-Stack Development Project
 
 ---
 
-If you find this project useful, feel free to explore the repository!
+If you find this project useful, feel free to explore the repository and give it a star!
