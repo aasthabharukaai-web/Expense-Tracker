@@ -1232,64 +1232,62 @@
 
                 </section>
 
+
+
+                <!-- DELETE ACCOUNT / DANGER ZONE -->
+                <section class="content-card settings-section">
+
+                    <div class="card-heading">
+                        <div>
+                            <h3>⚠️ Delete Account</h3>
+                            <p>Permanently remove your ExpenseFlow account and associated data.</p>
+                        </div>
+                    </div>
+
+                    <div class="notification-intro">
+                        <span>🗑️</span>
+                        <div>
+                            <strong>This action cannot be undone.</strong>
+                            <p>
+                                Your transactions, budgets, savings goals, notifications,
+                                and account information will be permanently deleted.
+                            </p>
+                        </div>
+                    </div>
+
+                    <form id="deleteAccountForm">
+
+                        <div class="form-group">
+
+                            <label for="deleteAccountPassword">
+                                Enter Your Current Password
+                            </label>
+
+                            <input type="password" id="deleteAccountPassword" placeholder="Enter your current password"
+                                autocomplete="current-password" required>
+
+                        </div>
+
+                        <button type="submit" id="deleteAccountButton" class="secondary-button">
+                            Permanently Delete My Account
+                        </button>
+
+                    </form>
+
+                    <p id="deleteAccountMessage" role="status" aria-live="polite"></p>
+
+                </section>
+
             </section>
 
 
-            <!-- DELETE ACCOUNT / DANGER ZONE -->
-            <section class="content-card settings-section">
+            <!-- FOOTER -->
 
-                <div class="card-heading">
-                    <div>
-                        <h3>⚠️ Delete Account</h3>
-                        <p>Permanently remove your ExpenseFlow account and associated data.</p>
-                    </div>
-                </div>
+            <footer class="dashboard-footer">
+                <p>© 2026 ExpenseFlow. Manage your money smarter.</p>
+            </footer>
 
-                <div class="notification-intro">
-                    <span>🗑️</span>
-                    <div>
-                        <strong>This action cannot be undone.</strong>
-                        <p>
-                            Your transactions, budgets, savings goals, notifications,
-                            and account information will be permanently deleted.
-                        </p>
-                    </div>
-                </div>
-
-                <form id="deleteAccountForm">
-
-                    <div class="form-group">
-
-                        <label for="deleteAccountPassword">
-                            Enter Your Current Password
-                        </label>
-
-                        <input type="password" id="deleteAccountPassword" placeholder="Enter your current password"
-                            autocomplete="current-password" required>
-
-                    </div>
-
-                    <button type="submit" id="deleteAccountButton" class="secondary-button">
-                        Permanently Delete My Account
-                    </button>
-
-                </form>
-
-                <p id="deleteAccountMessage" role="status" aria-live="polite"></p>
-
-            </section>
-
-
-    </section>
-
-
-    <!-- FOOTER -->
-
-    <footer class="dashboard-footer">
-        <p>© 2026 ExpenseFlow. Manage your money smarter.</p>
-    </footer>
-
-    </main>
+        </main>
 
     </section>
 
