@@ -1,60 +1,99 @@
+# 💰 ExpenseFlow – Personal Finance & Expense Tracker
 
-# 💰 Expense Tracker
+A full-stack personal finance management web application built to help users track income, monitor expenses, manage budgets, and plan their savings.
 
-A full-stack Expense Tracker web application that helps users manage their personal finances by tracking income and expenses in one place.
+ExpenseFlow provides a centralized dashboard where users can manage their financial activities, visualize spending, set savings goals, and customize their account preferences.
 
-Users can create an account, securely log in, manage transactions, and update their profile details. Each user's transactions are stored separately in MongoDB.
+🌐 **Live Demo:** [ExpenseFlow](https://expense-tracker-aastha.netlify.app)
 
-## 🚀 Features
+🔗 **GitHub Repository:** [Expense-Tracker](https://github.com/aasthabharukaai-web/Expense-Tracker)
 
-- User Registration and Login
-- Secure Password Hashing using bcrypt
-- JWT-based Authentication
-- Add Income and Expense Transactions
-- View All Transactions
-- Edit Existing Transactions
-- Delete Transactions
-- Automatic Balance Calculation
-- Separate Transaction Records for Each User
-- Profile Management
-- Input Validation
-- MongoDB Atlas Database Integration
-- Responsive User Interface
+---
+
+## ✨ Features
+
+### 🔐 Authentication & Account Management
+- User registration and login
+- Password hashing using bcryptjs
+- JWT-based authentication
+- Email OTP verification during signup
+- Change password functionality
+- Profile management
+- Secure account deletion
+
+### 💸 Transaction Management
+- Add income and expense transactions
+- View transaction history
+- Edit and delete transactions
+- Automatic balance calculation
+- User-specific transaction records
+
+### 📊 Dashboard & Analytics
+- Financial overview dashboard
+- Income and expense summaries
+- Spending analytics
+- Visual representation of financial activity
+
+### 🎯 Budget Management
+- Create and manage monthly budgets
+- Track spending against budget limits
+- Budget alerts and notifications
+
+### 💰 Savings Goals
+- Create personal savings goals
+- Set target amounts and deadlines
+- Track savings progress
+- Receive savings milestone notifications
+
+### 🔔 Notifications
+- In-app notifications
+- Browser notifications
+- Notification sounds
+- Customizable notification preferences
+- Budget and savings milestone alerts
+
+### ⚙️ Personalization & Settings
+- Currency selection (INR, USD, EUR, GBP, AED)
+- Language settings
+- Profile settings
+- Password management
+- Notification preferences
+
+---
 
 ## 🛠️ Technologies Used
 
-### Frontend
-- HTML5
-- CSS3
-- JavaScript
+| Category | Technologies |
+|---|---|
+| Frontend | HTML5, CSS3, JavaScript |
+| Backend | Node.js, Express.js |
+| Database | MongoDB Atlas, Mongoose |
+| Authentication | JWT, bcryptjs |
+| Email Service | Resend |
+| API Communication | REST API, Fetch API |
+| Deployment – Frontend | Netlify |
+| Deployment – Backend | Render |
+| Version Control | Git, GitHub |
 
-### Backend
-- Node.js
-- Express.js
-- REST API
-
-### Database
-- MongoDB Atlas
-- Mongoose
-
-### Authentication and Security
-- JSON Web Token (JWT)
-- bcryptjs
-- CORS
+---
 
 ## 📸 Screenshots
 
-### 1. Login and Signup
-![Login Page](screenshots/login.png)
+Add screenshots of your actual application in the `screenshots/` folder.
 
-### 2. Expense Tracker Dashboard
-![Dashboard](screenshots/dashboard.png)
+### Login & Signup
+![Login and Signup](screenshots/login.png)
 
-### 3. Transaction History
-![Transactions](screenshots/transactions.png)
+### Dashboard
+![ExpenseFlow Dashboard](screenshots/dashboard.png)
 
-### 4. Profile Settings
-![Profile Settings](screenshots/profile.png)
+### Transactions
+![Transaction Management](screenshots/transactions.png)
+
+### Profile & Settings
+![Profile and Settings](screenshots/profile.png)
+
+---
 
 ## 📁 Project Structure
 
@@ -64,22 +103,19 @@ Expense-Tracker/
 ├── frontend/
 │   ├── index.html
 │   ├── style.css
-│   └── script.js
+│   ├── script.js
+│   ├── language.js
+│   └── password.js
 │
 ├── backend/
 │   ├── config/
-│   │   └── db.js
 │   ├── middleware/
-│   │   └── authMiddleware.js
 │   ├── models/
-│   │   ├── Transaction.js
-│   │   └── User.js
 │   ├── routes/
-│   │   ├── authRoutes.js
-│   │   └── transactionRoutes.js
+│   ├── utils/
 │   ├── server.js
 │   ├── package.json
-│   └── .env (created locally)
+│   └── .env
 │
 ├── screenshots/
 │   ├── login.png
@@ -91,7 +127,9 @@ Expense-Tracker/
 └── README.md
 ```
 
-## ⚙️ Installation and Setup
+---
+
+## ⚙️ Installation & Setup
 
 ### 1. Clone the Repository
 
@@ -114,80 +152,5 @@ npm install
 
 ### 4. Configure Environment Variables
 
-Create a `.env` file inside the backend folder.
+Create a `.env` file inside the `backend` folder.
 
-Add the following variables:
-
-```env
-PORT=5000
-MONGODB_URI=your_mongodb_connection_string
-JWT_SECRET=your_secret_key
-```
-
-Replace the placeholder values with your own credentials.
-
-**Important:** Never upload your `.env` file or share your database credentials.
-
-### 5. Start the Backend Server
-
-```bash
-npm run dev
-```
-
-The backend will run at:
-
-```text
-http://localhost:5000
-```
-
-### 6. Run the Frontend
-
-Open the `frontend` folder using VS Code and launch `index.html` with the Live Server extension.
-
-## 🔗 API Endpoints
-
-### Authentication
-
-| Method | Endpoint | Description |
-|---|---|---|
-| POST | `/api/auth/signup` | Register a new user |
-| POST | `/api/auth/login` | Login to an account |
-| PUT | `/api/auth/profile` | Update user profile |
-
-### Transactions
-
-| Method | Endpoint | Description |
-|---|---|---|
-| POST | `/api/transactions` | Add a transaction |
-| GET | `/api/transactions` | Get user's transactions |
-| PUT | `/api/transactions/:id` | Update a transaction |
-| DELETE | `/api/transactions/:id` | Delete a transaction |
-
-Transaction endpoints require JWT authentication.
-
-## 🔐 Security
-
-- Passwords are hashed before being stored.
-- Protected API routes require a valid JWT.
-- Each transaction is associated with its owner.
-- Users can access and modify only their own transactions.
-- Environment variables are used for sensitive configuration.
-- `.env` and `node_modules` are excluded using `.gitignore`.
-
-## 🔮 Future Improvements
-
-- Monthly Expense Reports
-- Interactive Charts and Visual Analytics
-- Budget Planning
-- Export Transactions to CSV or PDF
-- Improved Mobile Experience
-
-## 👩‍💻 Author
-
-**Aastha Bharuka**
-
-Full-Stack Development Project
-
----
-
-If you find this project useful, feel free to explore the repository and give it a star!
