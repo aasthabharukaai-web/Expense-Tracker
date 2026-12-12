@@ -8,6 +8,13 @@ const crypto = require("crypto");
 
 const User = require("../models/User");
 const PendingSignup = require("../models/PendingSignup");
+
+const Transaction = require("../models/Transaction");
+const Budget = require("../models/Budget");
+const SavingsGoal = require("../models/SavingsGoals");
+const Notification = require("../models/Notification");
+const NotificationPreference = require("../models/NotificationPreference");
+
 const authMiddleware = require("../middleware/authMiddleware");
 
 const {
@@ -564,6 +571,96 @@ router.put("/change-password", authMiddleware, async (req, res) => {
         res.status(500).json({
             message: "Server error while changing password."
         });
+    }
+});
+
+// ================= DELETE ACCOUNT =================
+
+router.delete("/delete-account", authMiddleware, async (req, res) => {
+    let session;
+
+    try {
+        const { currentPassword } = req.body;
+
+        if (
+            typeof currentPassword !== "string" ||
+            !currentPassword
+        ) {
+            return res.status(400).json({
+                message: "Please enter your current password."
+            });
+        }
+
+        const user = await User.findById(req.userId);
+
+        if (!user) {
+            return res.status(404).json({
+                message: "User not found."
+            });
+        }
+
+        const isMatch = await bcrypt.compare(
+            currentPassword,
+            user.password
+        );
+
+        if (!isMatch) {
+            return res.status(400).json({
+                message: "Your current password is incorrect."
+            });
+        }
+
+        // Start a MongoDB transaction.
+        session = await User.startSession();
+
+        await session.withTransaction(async () => {
+
+            // Delete all transactions belonging to this user.
+            await Transaction.deleteMany({
+                user: user._id
+            }).session(session);
+
+            // Delete all budgets belonging to this user.
+            await Budget.deleteMany({
+                user: user._id
+            }).session(session);
+
+            // Delete all savings goals belonging to this user.
+            await SavingsGoal.deleteMany({
+                user: user._id
+            }).session(session);
+
+            // Delete all notifications belonging to this user.
+            await Notification.deleteMany({
+                user: user._id
+            }).session(session);
+
+            // Delete notification preferences.
+            await NotificationPreference.deleteMany({
+                user: user._id
+            }).session(session);
+
+            // Finally, delete the user account.
+            await User.deleteOne({
+                _id: user._id
+            }).session(session);
+        });
+
+        return res.status(200).json({
+            message: "Your account and all associated data have been permanently deleted."
+        });
+
+    } catch (error) {
+        console.error("Account Deletion Error:", error);
+
+        return res.status(500).json({
+            message: "Unable to delete your account. Please try again later."
+        });
+
+    } finally {
+        if (session) {
+            await session.endSession();
+        }
     }
 });
 

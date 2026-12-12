@@ -1044,6 +1044,99 @@ document.getElementById("closeProfileButton").addEventListener("click", () => {
 
 /* ================= LOGOUT ================= */
 
+
+/* ================= DELETE ACCOUNT ================= */
+
+const deleteAccountForm = document.getElementById("deleteAccountForm");
+
+if (deleteAccountForm) {
+    deleteAccountForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+
+        const passwordInput = document.getElementById(
+            "deleteAccountPassword"
+        );
+
+        const message = document.getElementById(
+            "deleteAccountMessage"
+        );
+
+        const deleteButton = document.getElementById(
+            "deleteAccountButton"
+        );
+
+        const currentPassword = passwordInput.value;
+
+        if (!currentPassword.trim()) {
+            message.textContent = "Please enter your current password.";
+            message.style.color = "#d9534f";
+            passwordInput.focus();
+            return;
+        }
+
+        const confirmed = confirm(
+            "WARNING: Are you absolutely sure you want to permanently delete your ExpenseFlow account and ALL associated data? This action cannot be undone."
+        );
+
+        if (!confirmed) {
+            return;
+        }
+
+        const originalButtonText = deleteButton.textContent;
+
+        deleteButton.disabled = true;
+        deleteButton.textContent = "Deleting Account...";
+
+        message.textContent = "";
+        message.style.color = "";
+
+        try {
+            const response = await fetch(
+                `${API_URL}/auth/delete-account`,
+                {
+                    method: "DELETE",
+                    headers: getHeaders(),
+                    body: JSON.stringify({
+                        currentPassword
+                    })
+                }
+            );
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(
+                    data.message || "Unable to delete your account."
+                );
+            }
+
+            message.textContent =
+                "Your account has been permanently deleted.";
+
+            message.style.color = "#287a55";
+
+            deleteAccountForm.reset();
+
+            alert(
+                "Your ExpenseFlow account and associated data have been deleted successfully."
+            );
+
+            logout();
+
+        } catch (error) {
+            message.textContent = error.message;
+            message.style.color = "#d9534f";
+
+            console.error("Account deletion error:", error);
+
+        } finally {
+            deleteButton.disabled = false;
+            deleteButton.textContent = originalButtonText;
+        }
+    });
+}
+
+
 document.getElementById("logoutButton").addEventListener("click", logout);
 
 function logout() {

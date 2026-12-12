@@ -1711,3 +1711,25 @@ label {
         gap: 10px;
     }
 }
+
+/* ================= DELETE ACCOUNT BUTTON ================= */
+
+#deleteAccountButton {
+    background-color: #d9534f;
+    color: #ffffff;
+    border: none;
+    padding: 12px 22px;
+    border-radius: 8px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.2s ease;
+}
+
+#deleteAccountButton:hover {
+    background-color: #b52b27;
+}
+
+#deleteAccountButton:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
