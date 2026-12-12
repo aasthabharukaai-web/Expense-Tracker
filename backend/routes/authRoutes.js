@@ -4,118 +4,411 @@ const router = express.Router();
 
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
+const crypto = require("crypto");
 
 const User = require("../models/User");
+const PendingSignup = require("../models/PendingSignup");
 const authMiddleware = require("../middleware/authMiddleware");
 
-// SIGN UP
+const {
+    sendSignupOtpEmail
+} = require("../utils/otpEmailService");
+
+const OTP_EXPIRY_MINUTES = 5;
+const OTP_MAX_ATTEMPTS = 5;
+const OTP_RESEND_COOLDOWN_SECONDS = 60;
+const OTP_MAX_RESENDS = 3;
+
+// ================= HELPER FUNCTIONS =================
+
+function createOtp() {
+    return crypto.randomInt(100000, 1000000).toString();
+}
+
+function createToken(user) {
+    if (!process.env.JWT_SECRET) {
+        throw new Error("JWT_SECRET is not configured.");
+    }
+
+    return jwt.sign(
+        { userId: user._id },
+        process.env.JWT_SECRET,
+        { expiresIn: "1d" }
+    );
+}
+
+function getRemainingCooldown(pendingSignup) {
+    const lastUpdated = new Date(pendingSignup.updatedAt).getTime();
+
+    const elapsedSeconds = Math.floor(
+        (Date.now() - lastUpdated) / 1000
+    );
+
+    return Math.max(
+        0,
+        OTP_RESEND_COOLDOWN_SECONDS - elapsedSeconds
+    );
+}
+
+function escapeHtml(value) {
+    return String(value).replace(/[&<>"']/g, character => {
+        const entities = {
+            "&": "&amp;",
+            "<": "&lt;",
+            ">": "&gt;",
+            '"': "&quot;",
+            "'": "&#39;"
+        };
+
+        return entities[character];
+    });
+}
+
+
+// ================= SIGN UP: SEND OTP =================
+
 router.post("/signup", async (req, res) => {
     try {
         const { name, email, password } = req.body;
 
-        if (!name || !email || !password) {
+        if (
+            typeof name !== "string" ||
+            typeof email !== "string" ||
+            typeof password !== "string" ||
+            !name.trim() ||
+            !email.trim() ||
+            !password
+        ) {
             return res.status(400).json({
-                message: "Please fill in all fields"
+                message: "Please fill in all fields."
             });
         }
 
-        const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-        if (!emailPattern.test(email)) {
-            return res.status(400).json({
-                message: "Please enter a valid email address"
-            });
-        }
+        const trimmedName = name.trim();
+        const normalizedEmail = email.trim().toLowerCase();
 
         if (password.length < 8) {
             return res.status(400).json({
-                message: "Password must contain at least 8 characters"
+                message: "Password must contain at least 8 characters."
+            });
+        }
+
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+        if (!emailRegex.test(normalizedEmail)) {
+            return res.status(400).json({
+                message: "Please enter a valid email address."
             });
         }
 
         const existingUser = await User.findOne({
-            email: email.toLowerCase().trim()
+            email: normalizedEmail
         });
 
         if (existingUser) {
-            return res.status(409).json({
-                message: "An account with this email already exists"
+            return res.status(400).json({
+                message: "Email is already registered."
             });
         }
 
-        const hashedPassword = await bcrypt.hash(password, 10);
-
-        const newUser = new User({
-            name: name.trim(),
-            email: email.toLowerCase().trim(),
-            password: hashedPassword
+        const existingPending = await PendingSignup.findOne({
+            email: normalizedEmail
         });
 
-        const savedUser = await newUser.save();
+        if (existingPending) {
+            const remaining = getRemainingCooldown(existingPending);
 
-        const token = jwt.sign(
-            { userId: savedUser._id },
-            process.env.JWT_SECRET,
-            { expiresIn: "1d" }
-        );
-
-        res.status(201).json({
-            message: "Account created successfully!",
-            token,
-            user: {
-                id: savedUser._id,
-                name: savedUser.name,
-                email: savedUser.email
+            if (remaining > 0) {
+                return res.status(429).json({
+                    message: `An OTP has already been sent. Please wait ${remaining} seconds before requesting another.`,
+                    retryAfter: remaining
+                });
             }
+
+            return res.status(400).json({
+                message: "Signup verification is already pending. Please use the resend OTP option."
+            });
+        }
+
+        const otp = createOtp();
+
+        const hashedPassword = await bcrypt.hash(password, 10);
+        const otpHash = await bcrypt.hash(otp, 10);
+
+        const pendingSignup = new PendingSignup({
+            name: trimmedName,
+            email: normalizedEmail,
+            password: hashedPassword,
+            otpHash,
+            expiresAt: new Date(
+                Date.now() + OTP_EXPIRY_MINUTES * 60 * 1000
+            ),
+            attempts: 0,
+            resendCount: 0
+        });
+
+        await pendingSignup.save();
+
+        try {
+            await sendSignupOtpEmail({
+                to: normalizedEmail,
+                name: escapeHtml(trimmedName),
+                otp
+            });
+        } catch (emailError) {
+            await PendingSignup.deleteOne({
+                _id: pendingSignup._id
+            });
+
+            console.error("Signup OTP Email Error:", emailError.message);
+
+            return res.status(500).json({
+                message: "Unable to send verification email. Please check the email address or try again later."
+            });
+        }
+
+        return res.status(200).json({
+            message: "Verification code sent to your email address.",
+            verificationRequired: true,
+            email: normalizedEmail
         });
 
     } catch (error) {
         console.error("Signup Error:", error);
 
-        res.status(500).json({
-            message: "Unable to create account"
+        return res.status(500).json({
+            message: "Server error during signup."
         });
     }
 });
 
 
-// SIGN IN
+// ================= VERIFY SIGNUP OTP =================
+
+router.post("/verify-signup-otp", async (req, res) => {
+    try {
+        const { email, otp } = req.body;
+
+        if (
+            typeof email !== "string" ||
+            typeof otp !== "string" ||
+            !email.trim() ||
+            !/^\d{6}$/.test(otp)
+        ) {
+            return res.status(400).json({
+                message: "Please enter a valid six-digit OTP."
+            });
+        }
+
+        const normalizedEmail = email.trim().toLowerCase();
+
+        const pendingSignup = await PendingSignup.findOne({
+            email: normalizedEmail
+        });
+
+        if (!pendingSignup) {
+            return res.status(400).json({
+                message: "No pending signup found. Please sign up again."
+            });
+        }
+
+        if (pendingSignup.expiresAt <= new Date()) {
+            await PendingSignup.deleteOne({
+                _id: pendingSignup._id
+            });
+
+            return res.status(400).json({
+                message: "Your OTP has expired. Please sign up again."
+            });
+        }
+
+        if (pendingSignup.attempts >= OTP_MAX_ATTEMPTS) {
+            return res.status(429).json({
+                message: "Too many incorrect attempts. Please request a new OTP."
+            });
+        }
+
+        pendingSignup.attempts += 1;
+        await pendingSignup.save();
+
+        const isOtpCorrect = await bcrypt.compare(
+            otp,
+            pendingSignup.otpHash
+        );
+
+        if (!isOtpCorrect) {
+            const remainingAttempts =
+                OTP_MAX_ATTEMPTS - pendingSignup.attempts;
+
+            return res.status(400).json({
+                message: `Incorrect OTP. ${remainingAttempts} attempt(s) remaining.`
+            });
+        }
+
+        const existingUser = await User.findOne({
+            email: normalizedEmail
+        });
+
+        if (existingUser) {
+            await PendingSignup.deleteOne({
+                _id: pendingSignup._id
+            });
+
+            return res.status(400).json({
+                message: "Email is already registered."
+            });
+        }
+
+        const user = new User({
+            name: pendingSignup.name,
+            email: pendingSignup.email,
+            password: pendingSignup.password
+        });
+
+        await user.save();
+
+        await PendingSignup.deleteOne({
+            _id: pendingSignup._id
+        });
+
+        const token = createToken(user);
+
+        return res.status(201).json({
+            message: "Email verified and account created successfully!",
+            token,
+            user: {
+                id: user._id,
+                name: user.name,
+                email: user.email
+            }
+        });
+
+    } catch (error) {
+        console.error("OTP Verification Error:", error);
+
+        res.status(500).json({
+            message: "Server error during OTP verification."
+        });
+    }
+});
+
+
+// ================= RESEND SIGNUP OTP =================
+
+router.post("/resend-signup-otp", async (req, res) => {
+    try {
+        const { email } = req.body;
+
+        if (typeof email !== "string" || !email.trim()) {
+            return res.status(400).json({
+                message: "Please provide your email address."
+            });
+        }
+
+        const normalizedEmail = email.trim().toLowerCase();
+
+        const pendingSignup = await PendingSignup.findOne({
+            email: normalizedEmail
+        });
+
+        if (!pendingSignup) {
+            return res.status(404).json({
+                message: "No pending signup found. Please sign up again."
+            });
+        }
+
+        if (pendingSignup.resendCount >= OTP_MAX_RESENDS) {
+            return res.status(429).json({
+                message: "You have reached the maximum number of OTP resends. Please sign up again later."
+            });
+        }
+
+        const remaining = getRemainingCooldown(pendingSignup);
+
+        if (remaining > 0) {
+            return res.status(429).json({
+                message: `Please wait ${remaining} seconds before requesting another OTP.`,
+                retryAfter: remaining
+            });
+        }
+
+        const otp = createOtp();
+
+        pendingSignup.otpHash = await bcrypt.hash(otp, 10);
+        pendingSignup.expiresAt = new Date(
+            Date.now() + OTP_EXPIRY_MINUTES * 60 * 1000
+        );
+        pendingSignup.attempts = 0;
+        pendingSignup.resendCount += 1;
+
+        await pendingSignup.save();
+
+        try {
+            await sendSignupOtpEmail({
+                to: pendingSignup.email,
+                name: escapeHtml(pendingSignup.name),
+                otp
+            });
+        } catch (emailError) {
+            console.error("Resend OTP Email Error:", emailError.message);
+
+            return res.status(500).json({
+                message: "Unable to resend OTP. Please try again later."
+            });
+        }
+
+        return res.status(200).json({
+            message: "A new verification code has been sent to your email.",
+            verificationRequired: true,
+            email: normalizedEmail
+        });
+
+    } catch (error) {
+        console.error("Resend OTP Error:", error);
+
+        return res.status(500).json({
+            message: "Server error while resending OTP."
+        });
+    }
+});
+
+
+// ================= LOGIN =================
+
 router.post("/login", async (req, res) => {
     try {
         const { email, password } = req.body;
 
         if (!email || !password) {
             return res.status(400).json({
-                message: "Please enter email and password"
+                message: "Please enter email and password."
             });
         }
 
+        const normalizedEmail = email.trim().toLowerCase();
+
         const user = await User.findOne({
-            email: email.toLowerCase().trim()
+            email: normalizedEmail
         });
 
         if (!user) {
-            return res.status(401).json({
-                message: "Invalid email or password"
+            return res.status(400).json({
+                message: "Invalid email or password."
             });
         }
 
-        const isPasswordCorrect = await bcrypt.compare(
+        const isMatch = await bcrypt.compare(
             password,
             user.password
         );
 
-        if (!isPasswordCorrect) {
-            return res.status(401).json({
-                message: "Invalid email or password"
+        if (!isMatch) {
+            return res.status(400).json({
+                message: "Invalid email or password."
             });
         }
 
-        const token = jwt.sign(
-            { userId: user._id },
-            process.env.JWT_SECRET,
-            { expiresIn: "1d" }
-        );
+        const token = createToken(user);
 
         res.status(200).json({
             message: "Login successful!",
@@ -131,58 +424,57 @@ router.post("/login", async (req, res) => {
         console.error("Login Error:", error);
 
         res.status(500).json({
-            message: "Unable to login"
+            message: "Server error during login."
         });
     }
 });
 
 
-// UPDATE PROFILE
+// ================= UPDATE PROFILE =================
+
 router.put("/profile", authMiddleware, async (req, res) => {
     try {
         const { name, email } = req.body;
 
         if (!name || !email) {
             return res.status(400).json({
-                message: "Name and email are required"
+                message: "Name and email are required."
             });
         }
 
-        const cleanName = name.trim();
-        const cleanEmail = email.toLowerCase().trim();
+        const trimmedName = name.trim();
+        const normalizedEmail = email.trim().toLowerCase();
 
-        const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-        if (!emailPattern.test(cleanEmail)) {
+        if (!trimmedName) {
             return res.status(400).json({
-                message: "Please enter a valid email address"
+                message: "Name cannot be empty."
             });
         }
 
-        if (cleanName.length === 0) {
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+        if (!emailRegex.test(normalizedEmail)) {
             return res.status(400).json({
-                message: "Name cannot be empty"
+                message: "Please enter a valid email address."
             });
         }
 
-        // Check whether another account uses this email
         const existingUser = await User.findOne({
-            email: cleanEmail,
+            email: normalizedEmail,
             _id: { $ne: req.userId }
         });
 
         if (existingUser) {
-            return res.status(409).json({
-                message: "This email is already registered"
+            return res.status(400).json({
+                message: "This email is already being used."
             });
         }
 
-        // Update only the currently logged-in user's profile
         const updatedUser = await User.findByIdAndUpdate(
             req.userId,
             {
-                name: cleanName,
-                email: cleanEmail
+                name: trimmedName,
+                email: normalizedEmail
             },
             {
                 new: true,
@@ -192,7 +484,7 @@ router.put("/profile", authMiddleware, async (req, res) => {
 
         if (!updatedUser) {
             return res.status(404).json({
-                message: "User not found"
+                message: "User not found."
             });
         }
 
@@ -209,9 +501,73 @@ router.put("/profile", authMiddleware, async (req, res) => {
         console.error("Profile Update Error:", error);
 
         res.status(500).json({
-            message: "Unable to update profile"
+            message: "Server error while updating profile."
         });
     }
 });
+
+
+// ================= CHANGE PASSWORD =================
+
+router.put("/change-password", authMiddleware, async (req, res) => {
+    try {
+        const { currentPassword, newPassword } = req.body;
+
+        if (!currentPassword || !newPassword) {
+            return res.status(400).json({
+                message: "Please provide your current and new password."
+            });
+        }
+
+        if (newPassword.length < 8) {
+            return res.status(400).json({
+                message: "New password must contain at least 8 characters."
+            });
+        }
+
+        if (currentPassword === newPassword) {
+            return res.status(400).json({
+                message: "Your new password must be different from your current password."
+            });
+        }
+
+        const user = await User.findById(req.userId);
+
+        if (!user) {
+            return res.status(404).json({
+                message: "User not found."
+            });
+        }
+
+        const isMatch = await bcrypt.compare(
+            currentPassword,
+            user.password
+        );
+
+        if (!isMatch) {
+            return res.status(400).json({
+                message: "Your current password is incorrect."
+            });
+        }
+
+        user.password = await bcrypt.hash(newPassword, 10);
+
+        await user.save();
+
+        res.status(200).json({
+            message: "Password changed successfully!"
+        });
+
+    } catch (error) {
+        console.error("Change Password Error:", error);
+
+        res.status(500).json({
+            message: "Server error while changing password."
+        });
+    }
+});
+
+
+// ================= EXPORT ROUTER =================
 
 module.exports = router;
