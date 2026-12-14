@@ -4,10 +4,8 @@ const router = express.Router();
 
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
-const crypto = require("crypto");
 
 const User = require("../models/User");
-const PendingSignup = require("../models/PendingSignup");
 
 const Transaction = require("../models/Transaction");
 const Budget = require("../models/Budget");
@@ -17,20 +15,7 @@ const NotificationPreference = require("../models/NotificationPreference");
 
 const authMiddleware = require("../middleware/authMiddleware");
 
-const {
-    sendSignupOtpEmail
-} = require("../utils/otpEmailService");
-
-const OTP_EXPIRY_MINUTES = 5;
-const OTP_MAX_ATTEMPTS = 5;
-const OTP_RESEND_COOLDOWN_SECONDS = 60;
-const OTP_MAX_RESENDS = 3;
-
 // ================= HELPER FUNCTIONS =================
-
-function createOtp() {
-    return crypto.randomInt(100000, 1000000).toString();
-}
 
 function createToken(user) {
     if (!process.env.JWT_SECRET) {
@@ -44,35 +29,8 @@ function createToken(user) {
     );
 }
 
-function getRemainingCooldown(pendingSignup) {
-    const lastUpdated = new Date(pendingSignup.updatedAt).getTime();
 
-    const elapsedSeconds = Math.floor(
-        (Date.now() - lastUpdated) / 1000
-    );
-
-    return Math.max(
-        0,
-        OTP_RESEND_COOLDOWN_SECONDS - elapsedSeconds
-    );
-}
-
-function escapeHtml(value) {
-    return String(value).replace(/[&<>"']/g, character => {
-        const entities = {
-            "&": "&amp;",
-            "<": "&lt;",
-            ">": "&gt;",
-            '"': "&quot;",
-            "'": "&#39;"
-        };
-
-        return entities[character];
-    });
-}
-
-
-// ================= SIGN UP: SEND OTP =================
+// ================= SIGN UP =================
 
 router.post("/signup", async (req, res) => {
     try {
@@ -118,170 +76,20 @@ router.post("/signup", async (req, res) => {
             });
         }
 
-        const existingPending = await PendingSignup.findOne({
-            email: normalizedEmail
-        });
-
-        if (existingPending) {
-            const remaining = getRemainingCooldown(existingPending);
-
-            if (remaining > 0) {
-                return res.status(429).json({
-                    message: `An OTP has already been sent. Please wait ${remaining} seconds before requesting another.`,
-                    retryAfter: remaining
-                });
-            }
-
-            return res.status(400).json({
-                message: "Signup verification is already pending. Please use the resend OTP option."
-            });
-        }
-
-        const otp = createOtp();
-
         const hashedPassword = await bcrypt.hash(password, 10);
-        const otpHash = await bcrypt.hash(otp, 10);
-
-        const pendingSignup = new PendingSignup({
-            name: trimmedName,
-            email: normalizedEmail,
-            password: hashedPassword,
-            otpHash,
-            expiresAt: new Date(
-                Date.now() + OTP_EXPIRY_MINUTES * 60 * 1000
-            ),
-            attempts: 0,
-            resendCount: 0
-        });
-
-        await pendingSignup.save();
-
-        try {
-            await sendSignupOtpEmail({
-                to: normalizedEmail,
-                name: escapeHtml(trimmedName),
-                otp
-            });
-        } catch (emailError) {
-            await PendingSignup.deleteOne({
-                _id: pendingSignup._id
-            });
-
-            console.error("Signup OTP Email Error:", emailError.message);
-
-            return res.status(500).json({
-                message: "Unable to send verification email. Please check the email address or try again later."
-            });
-        }
-
-        return res.status(200).json({
-            message: "Verification code sent to your email address.",
-            verificationRequired: true,
-            email: normalizedEmail
-        });
-
-    } catch (error) {
-        console.error("Signup Error:", error);
-
-        return res.status(500).json({
-            message: "Server error during signup."
-        });
-    }
-});
-
-
-// ================= VERIFY SIGNUP OTP =================
-
-router.post("/verify-signup-otp", async (req, res) => {
-    try {
-        const { email, otp } = req.body;
-
-        if (
-            typeof email !== "string" ||
-            typeof otp !== "string" ||
-            !email.trim() ||
-            !/^\d{6}$/.test(otp)
-        ) {
-            return res.status(400).json({
-                message: "Please enter a valid six-digit OTP."
-            });
-        }
-
-        const normalizedEmail = email.trim().toLowerCase();
-
-        const pendingSignup = await PendingSignup.findOne({
-            email: normalizedEmail
-        });
-
-        if (!pendingSignup) {
-            return res.status(400).json({
-                message: "No pending signup found. Please sign up again."
-            });
-        }
-
-        if (pendingSignup.expiresAt <= new Date()) {
-            await PendingSignup.deleteOne({
-                _id: pendingSignup._id
-            });
-
-            return res.status(400).json({
-                message: "Your OTP has expired. Please sign up again."
-            });
-        }
-
-        if (pendingSignup.attempts >= OTP_MAX_ATTEMPTS) {
-            return res.status(429).json({
-                message: "Too many incorrect attempts. Please request a new OTP."
-            });
-        }
-
-        pendingSignup.attempts += 1;
-        await pendingSignup.save();
-
-        const isOtpCorrect = await bcrypt.compare(
-            otp,
-            pendingSignup.otpHash
-        );
-
-        if (!isOtpCorrect) {
-            const remainingAttempts =
-                OTP_MAX_ATTEMPTS - pendingSignup.attempts;
-
-            return res.status(400).json({
-                message: `Incorrect OTP. ${remainingAttempts} attempt(s) remaining.`
-            });
-        }
-
-        const existingUser = await User.findOne({
-            email: normalizedEmail
-        });
-
-        if (existingUser) {
-            await PendingSignup.deleteOne({
-                _id: pendingSignup._id
-            });
-
-            return res.status(400).json({
-                message: "Email is already registered."
-            });
-        }
 
         const user = new User({
-            name: pendingSignup.name,
-            email: pendingSignup.email,
-            password: pendingSignup.password
+            name: trimmedName,
+            email: normalizedEmail,
+            password: hashedPassword
         });
 
         await user.save();
 
-        await PendingSignup.deleteOne({
-            _id: pendingSignup._id
-        });
-
         const token = createToken(user);
 
         return res.status(201).json({
-            message: "Email verified and account created successfully!",
+            message: "Account created successfully!",
             token,
             user: {
                 id: user._id,
@@ -291,90 +99,17 @@ router.post("/verify-signup-otp", async (req, res) => {
         });
 
     } catch (error) {
-        console.error("OTP Verification Error:", error);
+        console.error("Signup Error:", error);
 
-        res.status(500).json({
-            message: "Server error during OTP verification."
-        });
-    }
-});
-
-
-// ================= RESEND SIGNUP OTP =================
-
-router.post("/resend-signup-otp", async (req, res) => {
-    try {
-        const { email } = req.body;
-
-        if (typeof email !== "string" || !email.trim()) {
+        // Handle duplicate email if two signup requests happen together.
+        if (error.code === 11000) {
             return res.status(400).json({
-                message: "Please provide your email address."
+                message: "Email is already registered."
             });
         }
-
-        const normalizedEmail = email.trim().toLowerCase();
-
-        const pendingSignup = await PendingSignup.findOne({
-            email: normalizedEmail
-        });
-
-        if (!pendingSignup) {
-            return res.status(404).json({
-                message: "No pending signup found. Please sign up again."
-            });
-        }
-
-        if (pendingSignup.resendCount >= OTP_MAX_RESENDS) {
-            return res.status(429).json({
-                message: "You have reached the maximum number of OTP resends. Please sign up again later."
-            });
-        }
-
-        const remaining = getRemainingCooldown(pendingSignup);
-
-        if (remaining > 0) {
-            return res.status(429).json({
-                message: `Please wait ${remaining} seconds before requesting another OTP.`,
-                retryAfter: remaining
-            });
-        }
-
-        const otp = createOtp();
-
-        pendingSignup.otpHash = await bcrypt.hash(otp, 10);
-        pendingSignup.expiresAt = new Date(
-            Date.now() + OTP_EXPIRY_MINUTES * 60 * 1000
-        );
-        pendingSignup.attempts = 0;
-        pendingSignup.resendCount += 1;
-
-        await pendingSignup.save();
-
-        try {
-            await sendSignupOtpEmail({
-                to: pendingSignup.email,
-                name: escapeHtml(pendingSignup.name),
-                otp
-            });
-        } catch (emailError) {
-            console.error("Resend OTP Email Error:", emailError.message);
-
-            return res.status(500).json({
-                message: "Unable to resend OTP. Please try again later."
-            });
-        }
-
-        return res.status(200).json({
-            message: "A new verification code has been sent to your email.",
-            verificationRequired: true,
-            email: normalizedEmail
-        });
-
-    } catch (error) {
-        console.error("Resend OTP Error:", error);
 
         return res.status(500).json({
-            message: "Server error while resending OTP."
+            message: "Server error during signup."
         });
     }
 });
@@ -386,7 +121,12 @@ router.post("/login", async (req, res) => {
     try {
         const { email, password } = req.body;
 
-        if (!email || !password) {
+        if (
+            typeof email !== "string" ||
+            typeof password !== "string" ||
+            !email.trim() ||
+            !password
+        ) {
             return res.status(400).json({
                 message: "Please enter email and password."
             });
@@ -417,7 +157,7 @@ router.post("/login", async (req, res) => {
 
         const token = createToken(user);
 
-        res.status(200).json({
+        return res.status(200).json({
             message: "Login successful!",
             token,
             user: {
@@ -430,7 +170,7 @@ router.post("/login", async (req, res) => {
     } catch (error) {
         console.error("Login Error:", error);
 
-        res.status(500).json({
+        return res.status(500).json({
             message: "Server error during login."
         });
     }
@@ -443,7 +183,12 @@ router.put("/profile", authMiddleware, async (req, res) => {
     try {
         const { name, email } = req.body;
 
-        if (!name || !email) {
+        if (
+            typeof name !== "string" ||
+            typeof email !== "string" ||
+            !name.trim() ||
+            !email.trim()
+        ) {
             return res.status(400).json({
                 message: "Name and email are required."
             });
@@ -451,12 +196,6 @@ router.put("/profile", authMiddleware, async (req, res) => {
 
         const trimmedName = name.trim();
         const normalizedEmail = email.trim().toLowerCase();
-
-        if (!trimmedName) {
-            return res.status(400).json({
-                message: "Name cannot be empty."
-            });
-        }
 
         const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -495,7 +234,7 @@ router.put("/profile", authMiddleware, async (req, res) => {
             });
         }
 
-        res.status(200).json({
+        return res.status(200).json({
             message: "Profile updated successfully!",
             user: {
                 id: updatedUser._id,
@@ -507,7 +246,7 @@ router.put("/profile", authMiddleware, async (req, res) => {
     } catch (error) {
         console.error("Profile Update Error:", error);
 
-        res.status(500).json({
+        return res.status(500).json({
             message: "Server error while updating profile."
         });
     }
@@ -520,7 +259,12 @@ router.put("/change-password", authMiddleware, async (req, res) => {
     try {
         const { currentPassword, newPassword } = req.body;
 
-        if (!currentPassword || !newPassword) {
+        if (
+            typeof currentPassword !== "string" ||
+            typeof newPassword !== "string" ||
+            !currentPassword ||
+            !newPassword
+        ) {
             return res.status(400).json({
                 message: "Please provide your current and new password."
             });
@@ -561,18 +305,19 @@ router.put("/change-password", authMiddleware, async (req, res) => {
 
         await user.save();
 
-        res.status(200).json({
+        return res.status(200).json({
             message: "Password changed successfully!"
         });
 
     } catch (error) {
         console.error("Change Password Error:", error);
 
-        res.status(500).json({
+        return res.status(500).json({
             message: "Server error while changing password."
         });
     }
 });
+
 
 // ================= DELETE ACCOUNT =================
 
@@ -610,37 +355,30 @@ router.delete("/delete-account", authMiddleware, async (req, res) => {
             });
         }
 
-        // Start a MongoDB transaction.
         session = await User.startSession();
 
         await session.withTransaction(async () => {
 
-            // Delete all transactions belonging to this user.
             await Transaction.deleteMany({
                 user: user._id
             }).session(session);
 
-            // Delete all budgets belonging to this user.
             await Budget.deleteMany({
                 user: user._id
             }).session(session);
 
-            // Delete all savings goals belonging to this user.
             await SavingsGoal.deleteMany({
                 user: user._id
             }).session(session);
 
-            // Delete all notifications belonging to this user.
             await Notification.deleteMany({
                 user: user._id
             }).session(session);
 
-            // Delete notification preferences.
             await NotificationPreference.deleteMany({
                 user: user._id
             }).session(session);
 
-            // Finally, delete the user account.
             await User.deleteOne({
                 _id: user._id
             }).session(session);

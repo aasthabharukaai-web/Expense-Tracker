@@ -150,16 +150,6 @@ const loginContainer = document.getElementById("loginForm");
 const signupContainer = document.getElementById("signupForm");
 
 const authMessage = document.getElementById("authMessage");
-/* ================= SIGNUP OTP ELEMENTS ================= */
-
-const otpVerificationForm = document.getElementById("otpVerificationForm");
-const otpForm = document.getElementById("otpForm");
-const otpInput = document.getElementById("signupOtp");
-const otpMessage = document.getElementById("otpMessage");
-const resendOtpButton = document.getElementById("resendOtpButton");
-
-let pendingSignupEmail = "";
-
 
 /* ================= DASHBOARD ELEMENTS ================= */
 
@@ -503,35 +493,23 @@ if (saveNotificationButton) {
 
 
 
+
 /* ================= AUTHENTICATION SWITCHING ================= */
+
 document.getElementById("showLogin").addEventListener("click", () => {
     loginContainer.classList.remove("hidden");
     signupContainer.classList.add("hidden");
 
-    if (otpVerificationForm) {
-        otpVerificationForm.classList.add("hidden");
-    }
-
     authMessage.textContent = "";
-
-    if (otpMessage) {
-        otpMessage.textContent = "";
-    }
+    authMessage.style.color = "";
 });
 
 document.getElementById("showSignup").addEventListener("click", () => {
     signupContainer.classList.remove("hidden");
     loginContainer.classList.add("hidden");
 
-    if (otpVerificationForm) {
-        otpVerificationForm.classList.add("hidden");
-    }
-
     authMessage.textContent = "";
-
-    if (otpMessage) {
-        otpMessage.textContent = "";
-    }
+    authMessage.style.color = "";
 });
 
 
@@ -544,7 +522,7 @@ signupForm.addEventListener("submit", async (event) => {
     const email = document.getElementById("signupEmail").value.trim();
     const password = document.getElementById("signupPassword").value;
 
-    authMessage.textContent = "Sending verification code...";
+    authMessage.textContent = "Creating your account...";
     authMessage.style.color = "";
 
     try {
@@ -566,31 +544,16 @@ signupForm.addEventListener("submit", async (event) => {
             throw new Error(data.message || "Signup failed.");
         }
 
-        if (!data.verificationRequired) {
-            throw new Error("The server did not request email verification.");
-        }
+        // Save the token and user returned by the backend.
+        saveLoginDetails(data);
 
-        pendingSignupEmail = data.email || email.toLowerCase();
-
-        signupContainer.classList.add("hidden");
-        loginContainer.classList.add("hidden");
-
-        if (!otpVerificationForm) {
-            throw new Error("OTP verification form was not found in index.html.");
-        }
-
-        otpVerificationForm.classList.remove("hidden");
-
-        if (otpInput) {
-            otpInput.value = "";
-            otpInput.focus();
-        }
+        // Clear the signup form.
+        signupForm.reset();
 
         authMessage.textContent = "";
-        otpMessage.textContent =
-            `A six-digit verification code has been sent to ${pendingSignupEmail}.`;
 
-        otpMessage.style.color = "#287a55";
+        // Open the dashboard immediately after successful signup.
+        showDashboard();
 
     } catch (error) {
         authMessage.textContent = error.message;
@@ -599,151 +562,6 @@ signupForm.addEventListener("submit", async (event) => {
         console.error("Signup error:", error);
     }
 });
-/* ================= VERIFY SIGNUP OTP ================= */
-
-if (otpForm) {
-    otpForm.addEventListener("submit", async (event) => {
-        event.preventDefault();
-
-        const otp = otpInput.value.trim();
-
-        if (!pendingSignupEmail) {
-            otpMessage.textContent =
-                "Signup session not found. Please sign up again.";
-
-            otpMessage.style.color = "#d9534f";
-            return;
-        }
-
-        if (!/^\d{6}$/.test(otp)) {
-            otpMessage.textContent =
-                "Please enter a valid six-digit verification code.";
-
-            otpMessage.style.color = "#d9534f";
-            return;
-        }
-
-        const verifyButton = document.getElementById("verifyOtpButton");
-
-        if (verifyButton) {
-            verifyButton.disabled = true;
-            verifyButton.textContent = "Verifying...";
-        }
-
-        otpMessage.textContent = "Verifying your email...";
-        otpMessage.style.color = "";
-
-        try {
-            const response = await fetch(
-                `${API_URL}/auth/verify-signup-otp`,
-                {
-                    method: "POST",
-                    headers: {
-                        "Content-Type": "application/json"
-                    },
-                    body: JSON.stringify({
-                        email: pendingSignupEmail,
-                        otp
-                    })
-                }
-            );
-
-            const data = await response.json();
-
-            if (!response.ok) {
-                throw new Error(
-                    data.message || "OTP verification failed."
-                );
-            }
-
-            saveLoginDetails(data);
-
-            pendingSignupEmail = "";
-
-            otpForm.reset();
-            signupForm.reset();
-
-            otpVerificationForm.classList.add("hidden");
-
-            otpMessage.textContent = "";
-
-            showDashboard();
-
-            alert("Email verified! Your ExpenseFlow account has been created successfully.");
-
-        } catch (error) {
-            otpMessage.textContent = error.message;
-            otpMessage.style.color = "#d9534f";
-
-            console.error("OTP verification error:", error);
-
-        } finally {
-            if (verifyButton) {
-                verifyButton.disabled = false;
-                verifyButton.textContent = "Verify Email";
-            }
-        }
-    });
-}
-/* ================= RESEND SIGNUP OTP ================= */
-
-if (resendOtpButton) {
-    resendOtpButton.addEventListener("click", async () => {
-
-        if (!pendingSignupEmail) {
-            otpMessage.textContent =
-                "Signup session not found. Please sign up again.";
-
-            otpMessage.style.color = "#d9534f";
-            return;
-        }
-
-        resendOtpButton.disabled = true;
-        resendOtpButton.textContent = "Sending...";
-
-        otpMessage.textContent = "Requesting a new verification code...";
-        otpMessage.style.color = "";
-
-        try {
-            const response = await fetch(
-                `${API_URL}/auth/resend-signup-otp`,
-                {
-                    method: "POST",
-                    headers: {
-                        "Content-Type": "application/json"
-                    },
-                    body: JSON.stringify({
-                        email: pendingSignupEmail
-                    })
-                }
-            );
-
-            const data = await response.json();
-
-            if (!response.ok) {
-                throw new Error(data.message || "Unable to resend OTP.");
-            }
-
-            otpMessage.textContent = data.message;
-            otpMessage.style.color = "#287a55";
-
-            if (otpInput) {
-                otpInput.value = "";
-                otpInput.focus();
-            }
-
-        } catch (error) {
-            otpMessage.textContent = error.message;
-            otpMessage.style.color = "#d9534f";
-
-            console.error("Resend OTP error:", error);
-
-        } finally {
-            resendOtpButton.disabled = false;
-            resendOtpButton.textContent = "Resend OTP";
-        }
-    });
-}
 
 
 /* ================= LOGIN ================= */

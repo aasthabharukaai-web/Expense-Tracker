@@ -16,7 +16,6 @@ ExpenseFlow provides a centralized dashboard where users can manage their financ
 - User registration and login
 - Password hashing using bcryptjs
 - JWT-based authentication
-- Email OTP verification during signup
 - Change password functionality
 - Profile management
 - Secure account deletion
@@ -69,7 +68,6 @@ ExpenseFlow provides a centralized dashboard where users can manage their financ
 | Backend | Node.js, Express.js |
 | Database | MongoDB Atlas, Mongoose |
 | Authentication | JWT, bcryptjs |
-| Email Service | Resend |
 | API Communication | REST API, Fetch API |
 | Deployment – Frontend | Netlify |
 | Deployment – Backend | Render |
